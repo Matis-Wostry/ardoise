@@ -82,6 +82,11 @@ section { display: flex; flex-direction: column; gap: 14px; }
 .turn-name { font-family: var(--f-display); font-weight: 700; font-size: 2.8rem; line-height: 1.05; color: var(--amber); overflow-wrap: anywhere; }
 .turn-detail { color: var(--chalk-dim); }
 .turn-detail strong { color: var(--chalk); font-weight: 600; }
+.turn-next { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line-strong); color: var(--chalk-dim); font-size: 0.95rem; overflow-wrap: anywhere; }
+.turn-next strong { color: var(--chalk); font-weight: 600; }
+.track.plain::after { display: none; }
+.bar.tot { left: 0; background: var(--amber); }
+.bal-name small { display: block; font-size: 0.8rem; color: var(--chalk-dim); font-weight: 400; }
 
 /* Formulaire */
 .card { background: var(--slate-2); border-radius: 14px; padding: 18px 16px; }
@@ -197,6 +202,7 @@ input::placeholder { color: var(--chalk-dim); opacity: 0.7; }
       <div class="field">
         <span class="label">Qui paye ?</span>
         <div class="chips payer" id="payerChips"></div>
+        <span class="hint" id="payerHint"></span>
       </div>
       <div class="row">
         <label class="field" for="amount">
@@ -218,12 +224,9 @@ input::placeholder { color: var(--chalk-dim); opacity: 0.7; }
     </form>
   </section>
 
-  <section id="balancesSec">
-    <h2>Les comptes</h2>
-    <p class="legend"><b class="p">+</b> en avance, on lui doit · <b class="n">−</b> en retard, il ou elle doit</p>
-    <div class="bal" id="balances"></div>
-    <h3>Pour être quittes</h3>
-    <ul class="settle" id="settle"></ul>
+  <section id="statsSec">
+    <h2>Qui a payé combien</h2>
+    <div class="bal" id="stats"></div>
   </section>
 
   <section>
@@ -309,52 +312,30 @@ input::placeholder { color: var(--chalk-dim); opacity: 0.7; }
   }
 
   /* ---------- Calculs ---------- */
-  function shares(r) {
-    var ids = (r.for || []).filter(Boolean);
-    var out = [];
-    if (!ids.length) return out;
-    var base = Math.floor(r.amount / ids.length);
-    var rem = r.amount - base * ids.length;
-    ids.forEach(function (id, i) { out.push([id, base + (i < rem ? 1 : 0)]); });
-    return out;
-  }
   function compute() {
-    var net = new Map(), paid = new Map();
-    state.friends.forEach(function (f) { net.set(f.id, 0); paid.set(f.id, 0); });
+    var stats = new Map();
+    state.friends.forEach(function (f) { stats.set(f.id, { count: 0, total: 0, last: 0 }); });
     state.rounds.forEach(function (r) {
-      if (!r.amount || !r.payer) return;
-      net.set(r.payer, (net.get(r.payer) || 0) + r.amount);
-      paid.set(r.payer, (paid.get(r.payer) || 0) + r.amount);
-      shares(r).forEach(function (s) { net.set(s[0], (net.get(s[0]) || 0) - s[1]); });
+      var s = stats.get(r.payer);
+      if (!s || !r.amount) return;
+      s.count++;
+      s.total += r.amount;
+      s.last = Math.max(s.last, r.at || 0);
     });
-    return { net: net, paid: paid };
+    return { stats: stats };
   }
-  function whoseTurn(c) {
-    if (!state.friends.length || !state.rounds.length) return null;
-    var list = state.friends.slice().sort(function (a, b) {
-      return (c.net.get(a.id) - c.net.get(b.id)) ||
-             (c.paid.get(a.id) - c.paid.get(b.id)) ||
-             a.name.localeCompare(b.name, "fr");
+  // Chacun son tour : celui qui a payé il y a le plus longtemps (ou jamais) passe en premier.
+  function queue(c) {
+    return state.friends.slice().sort(function (a, b) {
+      var sa = c.stats.get(a.id), sb = c.stats.get(b.id);
+      return (sa.last - sb.last) || ((a.at || 0) - (b.at || 0)) || a.name.localeCompare(b.name, "fr");
     });
-    return list[0];
   }
-  function settle(net) {
-    var debt = [], cred = [];
-    net.forEach(function (v, id) {
-      if (v < 0) debt.push({ id: id, v: -v });
-      else if (v > 0) cred.push({ id: id, v: v });
-    });
-    debt.sort(function (a, b) { return b.v - a.v; });
-    cred.sort(function (a, b) { return b.v - a.v; });
-    var out = [], i = 0, j = 0;
-    while (i < debt.length && j < cred.length) {
-      var m = Math.min(debt[i].v, cred[j].v);
-      if (m > 0) out.push({ from: debt[i].id, to: cred[j].id, amount: m });
-      debt[i].v -= m; cred[j].v -= m;
-      if (debt[i].v === 0) i++;
-      if (cred[j].v === 0) j++;
-    }
-    return out;
+  function whoseTurn(c) { return state.friends.length ? queue(c)[0] : null; }
+  function currentPayer() {
+    if (state.payer && state.friends.some(function (f) { return f.id === state.payer; })) return state.payer;
+    var t = whoseTurn(compute());
+    return t ? t.id : null;
   }
 
   /* ---------- Sélection du formulaire ---------- */
@@ -368,7 +349,7 @@ input::placeholder { color: var(--chalk-dim); opacity: 0.7; }
     var c = compute();
     renderTurn(c);
     renderForm(c);
-    renderBalances(c);
+    renderStats(c);
     renderHistory();
     renderFriends();
   }
@@ -392,18 +373,16 @@ input::placeholder { color: var(--chalk-dim); opacity: 0.7; }
         "."));
       return;
     }
-    var t = whoseTurn(c);
-    if (!t) {
-      box.appendChild(el("span", { class: "turn-name", text: "Au premier qui dégaine" }));
-      box.appendChild(el("span", { class: "turn-detail", text: "Personne n'a encore payé de tournée." }));
-      return;
-    }
-    var v = c.net.get(t.id);
+    var q = queue(c), t = q[0], s = c.stats.get(t.id);
     box.appendChild(el("span", { class: "turn-name", text: t.name }));
-    if (v < 0) {
-      box.appendChild(el("span", { class: "turn-detail" }, "Le plus en retard : ", el("strong", { text: fmt(-v) }), " à rattraper."));
-    } else {
-      box.appendChild(el("span", { class: "turn-detail", text: "Tout le monde est quitte, " + t.name + " a le moins payé au total." }));
+    var detail;
+    if (!state.rounds.length) detail = "Personne n'a encore payé, on commence par " + t.name + ".";
+    else if (!s.count) detail = "N'a pas encore payé de tournée.";
+    else detail = "Sa dernière tournée : " + dateFmt.format(new Date(s.last)) + ".";
+    box.appendChild(el("span", { class: "turn-detail", text: detail }));
+    if (q.length > 1) {
+      box.appendChild(el("span", { class: "turn-next" }, "Ensuite : ",
+        el("strong", { text: q.slice(1).map(function (f) { return f.name; }).join(" → ") })));
     }
   }
 
@@ -416,14 +395,18 @@ input::placeholder { color: var(--chalk-dim); opacity: 0.7; }
     if (!state.friends.length) {
       pc.appendChild(el("span", { class: "empty", text: state.loaded ? "Ajoute d'abord la bande en bas de la page." : "…" }));
     }
+    var payer = currentPayer();
+    $("payerHint").textContent = !turn ? "" :
+      payer === turn.id ? "C'est son tour. Si quelqu'un d'autre paye, touche son prénom." :
+      "Pas son tour, mais c'est noté. " + turn.name + " restera le prochain.";
     state.friends.forEach(function (f) {
-      var b = el("button", { type: "button", class: "chip", "aria-pressed": String(state.payer === f.id) }, f.name);
+      var b = el("button", { type: "button", class: "chip", "aria-pressed": String(payer === f.id) }, f.name);
       if (turn && turn.id === f.id) {
         b.appendChild(el("span", { class: "due", title: "C'est son tour" }));
         b.setAttribute("aria-label", f.name + " (c'est son tour)");
       }
       b.addEventListener("click", function () {
-        state.payer = state.payer === f.id ? null : f.id;
+        state.payer = f.id;
         setMsg("formMsg", "");
         render();
       });
@@ -445,51 +428,37 @@ input::placeholder { color: var(--chalk-dim); opacity: 0.7; }
     });
 
     var ids = selectedFor();
-    var cents = parseAmount($("amount").value);
-    var hint = "";
-    if (ids.length && cents > 0) hint = ids.length + " personne" + (ids.length > 1 ? "s" : "") + " · environ " + fmt(Math.round(cents / ids.length)) + " chacun";
-    else if (ids.length) hint = ids.length + " personne" + (ids.length > 1 ? "s" : "");
-    $("shareHint").textContent = hint;
+    $("shareHint").textContent = ids.length ? ids.length + " personne" + (ids.length > 1 ? "s" : "") : "";
     $("allBtn").hidden = state.forAll || !state.friends.length;
     $("addBtn").disabled = !state.loaded || !state.friends.length || state.readOnly;
   }
 
-  function renderBalances(c) {
-    var box = $("balances"), st = $("settle");
-    box.textContent = ""; st.textContent = "";
+  function renderStats(c) {
+    var box = $("stats");
+    box.textContent = "";
     if (!state.friends.length) {
-      box.appendChild(el("p", { class: "empty", text: state.loaded ? "Les soldes apparaîtront ici dès la première tournée." : "…" }));
+      box.appendChild(el("p", { class: "empty", text: state.loaded ? "Le total de chacun apparaîtra ici dès la première tournée." : "…" }));
       box.style.display = "block";
       return;
     }
     box.style.display = "";
     var max = 0;
-    c.net.forEach(function (v) { max = Math.max(max, Math.abs(v)); });
-    var list = state.friends.slice().sort(function (a, b) { return c.net.get(b.id) - c.net.get(a.id) || a.name.localeCompare(b.name, "fr"); });
+    c.stats.forEach(function (s) { max = Math.max(max, s.total); });
+    var list = state.friends.slice().sort(function (a, b) {
+      return c.stats.get(b.id).total - c.stats.get(a.id).total || a.name.localeCompare(b.name, "fr");
+    });
     list.forEach(function (f) {
-      var v = c.net.get(f.id) || 0;
-      var cls = v > 0 ? "pos" : v < 0 ? "neg" : "zero";
-      var pct = max ? (Math.abs(v) / max) * 50 : 0;
-      var track = el("div", { class: "track", "aria-hidden": "true" });
-      if (v !== 0) {
-        var bar = el("div", { class: "bar " + cls });
-        bar.style.width = pct + "%";
+      var s = c.stats.get(f.id);
+      var track = el("div", { class: "track plain", "aria-hidden": "true" });
+      if (s.total > 0) {
+        var bar = el("div", { class: "bar tot" });
+        bar.style.width = (s.total / max) * 100 + "%";
         track.appendChild(bar);
       }
-      box.appendChild(el("span", { class: "bal-name", text: f.name, title: f.name }));
+      box.appendChild(el("span", { class: "bal-name", title: f.name }, f.name,
+        el("small", { text: s.count + " tournée" + (s.count > 1 ? "s" : "") })));
       box.appendChild(track);
-      box.appendChild(el("span", { class: "amt " + cls, text: (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v)) }));
-    });
-
-    var moves = settle(c.net);
-    if (!moves.length) {
-      st.appendChild(el("li", { class: "empty" }, state.rounds.length ? "Tout le monde est quitte." : "Rien à rembourser pour l'instant."));
-      return;
-    }
-    moves.forEach(function (m) {
-      st.appendChild(el("li", null,
-        el("span", { class: "who" }, nameOf(m.from), el("span", { class: "arrow", text: " → " }), nameOf(m.to)),
-        el("span", { class: "amt", text: fmt(m.amount) })));
+      box.appendChild(el("span", { class: "amt" + (s.total ? "" : " zero"), text: fmt(s.total) }));
     });
   }
 
@@ -704,11 +673,12 @@ input::placeholder { color: var(--chalk-dim); opacity: 0.7; }
     if (state.readOnly || !state.loaded) return;
     var cents = parseAmount($("amount").value);
     var ids = selectedFor();
-    if (!state.payer) return setMsg("formMsg", "Choisis qui a payé.", "err");
+    var payer = currentPayer();
+    if (!payer) return setMsg("formMsg", "Choisis qui a payé.", "err");
     if (!(cents > 0)) return setMsg("formMsg", "Indique un montant, par exemple 18,50.", "err");
     if (cents > 10000000) return setMsg("formMsg", "Ce montant paraît bien trop élevé pour une tournée.", "err");
     if (!ids.length) return setMsg("formMsg", "Choisis au moins une personne pour qui c'était.", "err");
-    var r = { id: uid(), payer: state.payer, amount: cents, for: ids, what: $("what").value.trim().slice(0, 40), at: Date.now() };
+    var r = { id: uid(), payer: payer, amount: cents, for: ids, what: $("what").value.trim().slice(0, 40), at: Date.now() };
     var who = nameOf(r.payer);
     var btn = $("addBtn");
     btn.disabled = true;

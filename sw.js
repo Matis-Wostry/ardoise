@@ -1,6 +1,6 @@
 // Garde l'appli en cache pour qu'elle s'ouvre même sans réseau au bar.
 // Les comptes eux-mêmes ne passent jamais par ici : ils restent dans le téléphone (localStorage).
-const CACHE = "ardoise-v1";
+const CACHE = "ardoise-v2";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
