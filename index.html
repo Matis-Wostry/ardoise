@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>L'Ardoise</title>
+<meta name="theme-color" content="#1d2724">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ardoise">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Caveat:wght@600;700&display=swap">
+<style>
+/* Layout : une seule colonne étroite, comme l'ardoise du comptoir ; tout se fait au pouce. Thème unique (ardoise sombre), choisi exprès. */
+:root {
+  --slate: #1d2724;
+  --slate-2: #25312d;
+  --slate-3: #2f3c37;
+  --line: rgba(234, 229, 214, 0.14);
+  --line-strong: rgba(234, 229, 214, 0.34);
+  --chalk: #eae5d6;
+  --chalk-dim: #a5aea5;
+  --amber: #f1b54a;
+  --amber-ink: #2a1d05;
+  --plus: #8ccf9a;
+  --minus: #ef8b78;
+  --f-display: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+  --f-body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+html { background: var(--slate); }
+body {
+  background: var(--slate);
+  background-image:
+    radial-gradient(ellipse 60% 40% at 20% 10%, rgba(234,229,214,0.045), transparent 70%),
+    radial-gradient(ellipse 50% 35% at 85% 60%, rgba(234,229,214,0.035), transparent 70%);
+  background-attachment: fixed;
+  color: var(--chalk);
+  font-family: var(--f-body);
+  font-size: 16px;
+  line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  margin: 0;
+  padding-top: calc(20px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  -webkit-text-size-adjust: 100%;
+}
+[hidden] { display: none !important; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+label.ghost { display: inline-flex; align-items: center; cursor: pointer; }
+* { box-sizing: border-box; }
+.wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 30px; }
+h1, h2, h3, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+.top { display: flex; flex-direction: column; gap: 4px; }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: 3.3rem; line-height: 0.95; letter-spacing: 0.5px; }
+.sub { color: var(--chalk-dim); }
+.note { margin-top: 8px; font-size: 0.86rem; color: var(--chalk-dim); border: 1px dashed var(--line-strong); border-radius: 8px; padding: 6px 10px; }
+
+h2 { font-family: var(--f-display); font-weight: 700; font-size: 2rem; line-height: 1; text-wrap: balance; }
+h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--chalk-dim); font-weight: 600; }
+section { display: flex; flex-direction: column; gap: 14px; }
+
+/* À qui le tour */
+.turn {
+  border: 2px solid var(--line-strong);
+  border-radius: 16px 10px 18px 9px;
+  padding: 16px 18px 18px;
+  gap: 2px;
+}
+.eyebrow { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--chalk-dim); font-weight: 600; }
+.turn-name { font-family: var(--f-display); font-weight: 700; font-size: 2.8rem; line-height: 1.05; color: var(--amber); overflow-wrap: anywhere; }
+.turn-detail { color: var(--chalk-dim); }
+.turn-detail strong { color: var(--chalk); font-weight: 600; }
+
+/* Formulaire */
+.card { background: var(--slate-2); border-radius: 14px; padding: 18px 16px; }
+form { display: flex; flex-direction: column; gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--chalk-dim); font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; }
+input[type="text"] {
+  width: 100%; background: var(--slate-3); border: 1px solid var(--line); border-radius: 10px;
+  padding: 11px 12px; font-size: 16px; min-height: 46px;
+}
+input::placeholder { color: var(--chalk-dim); opacity: 0.7; }
+.money { position: relative; }
+.money input { padding-right: 30px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.money span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--chalk-dim); pointer-events: none; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  border: 1px solid var(--line-strong); background: transparent; border-radius: 999px;
+  padding: 8px 14px; min-height: 40px; font-weight: 500; position: relative;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.chip[aria-pressed="true"] { background: var(--chalk); color: var(--slate); border-color: var(--chalk); }
+.chips.payer .chip[aria-pressed="true"] { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
+.chip .due { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-left: 7px; vertical-align: middle; }
+.chip[aria-pressed="true"] .due { background: currentColor; }
+.hint { font-size: 0.82rem; color: var(--chalk-dim); }
+
+.link { background: none; border: 0; padding: 2px 0; color: var(--amber); text-transform: none; letter-spacing: 0; font-size: 0.88rem; font-weight: 600; }
+.primary {
+  background: var(--amber); color: var(--amber-ink); border: 0; border-radius: 12px;
+  padding: 14px; font-weight: 700; font-size: 1.05rem; min-height: 50px;
+}
+.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.msg { min-height: 1.3em; font-size: 0.9rem; color: var(--chalk-dim); }
+.msg.err { color: var(--minus); }
+.msg.ok { color: var(--plus); }
+
+/* Comptes */
+.bal { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; }
+.bal-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.track { position: relative; height: 10px; border-radius: 5px; background: rgba(234,229,214,0.06); }
+.track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line-strong); }
+.bar { position: absolute; top: 0; bottom: 0; border-radius: 5px; }
+.bar.pos { left: 50%; background: var(--plus); }
+.bar.neg { right: 50%; background: var(--minus); }
+.amt { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; min-width: 5.6em; }
+.amt.pos { color: var(--plus); }
+.amt.neg { color: var(--minus); }
+.amt.zero { color: var(--chalk-dim); }
+.legend { font-size: 0.82rem; color: var(--chalk-dim); }
+.legend b { font-weight: 600; }
+.legend .p { color: var(--plus); }
+.legend .n { color: var(--minus); }
+
+.settle { display: flex; flex-direction: column; gap: 8px; }
+.settle li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 10px 12px; background: var(--slate-2); border-radius: 10px; }
+.settle .who { min-width: 0; overflow-wrap: anywhere; }
+.settle .arrow { color: var(--chalk-dim); padding: 0 4px; }
+.settle .amt { color: var(--chalk); }
+
+/* Historique */
+.hist li { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.hist li:first-child { border-top: 1px solid var(--line); }
+.hist .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hist .main { overflow-wrap: anywhere; }
+.hist .main b { font-weight: 600; }
+.hist .meta { font-size: 0.84rem; color: var(--chalk-dim); overflow-wrap: anywhere; }
+.hist .price { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--amber); }
+
+.ghost {
+  background: transparent; border: 1px solid var(--line); border-radius: 8px; color: var(--chalk-dim);
+  padding: 6px 10px; min-height: 36px; font-size: 0.86rem; white-space: nowrap;
+}
+.ghost.armed { border-color: var(--minus); color: var(--minus); }
+.ghost.wide { align-self: flex-start; }
+.empty { color: var(--chalk-dim); font-size: 0.95rem; }
+
+/* La bande */
+.friends { display: flex; flex-direction: column; }
+.friends li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.friends li span { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.add-friend { flex-direction: row; gap: 8px; }
+.add-friend input { flex: 1; min-width: 0; }
+.add-friend button { background: var(--chalk); color: var(--slate); border: 0; border-radius: 10px; padding: 0 16px; font-weight: 700; min-height: 46px; }
+
+.loading { color: var(--chalk-dim); font-style: italic; }
+
+@media (max-width: 380px) {
+  .row { grid-template-columns: 1fr; }
+  .bal { grid-template-columns: minmax(0, 5.5rem) minmax(0, 1fr) auto; }
+  h1 { font-size: 2.9rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <h1>L'Ardoise</h1>
+    <p class="sub">Qui a payé quoi au bar, et qui régale la prochaine fois.</p>
+    <p class="note" id="syncNote" hidden></p>
+  </header>
+
+  <section class="turn" id="turn" aria-live="polite">
+    <span class="eyebrow">À qui le tour ?</span>
+    <span class="loading">Chargement de l'ardoise…</span>
+  </section>
+
+  <section class="card" id="addCard">
+    <h2>Nouvelle tournée</h2>
+    <form id="roundForm" novalidate>
+      <div class="field">
+        <span class="label">Qui paye ?</span>
+        <div class="chips payer" id="payerChips"></div>
+      </div>
+      <div class="row">
+        <label class="field" for="amount">
+          <span class="label">Montant</span>
+          <span class="money"><input type="text" id="amount" inputmode="decimal" placeholder="0,00" autocomplete="off" enterkeyhint="done"><span>€</span></span>
+        </label>
+        <label class="field" for="what">
+          <span class="label">Quoi <span class="hint">facultatif</span></span>
+          <input type="text" id="what" placeholder="Pintes, shots…" maxlength="40" autocomplete="off">
+        </label>
+      </div>
+      <div class="field">
+        <span class="label">Pour qui ? <button type="button" class="link" id="allBtn">Tout le monde</button></span>
+        <div class="chips" id="forChips"></div>
+        <span class="hint" id="shareHint"></span>
+      </div>
+      <p class="msg" id="formMsg" role="status"></p>
+      <button class="primary" type="submit" id="addBtn">Ajouter à l'ardoise</button>
+    </form>
+  </section>
+
+  <section id="balancesSec">
+    <h2>Les comptes</h2>
+    <p class="legend"><b class="p">+</b> en avance, on lui doit · <b class="n">−</b> en retard, il ou elle doit</p>
+    <div class="bal" id="balances"></div>
+    <h3>Pour être quittes</h3>
+    <ul class="settle" id="settle"></ul>
+  </section>
+
+  <section>
+    <h2>Historique</h2>
+    <ul class="hist" id="history"></ul>
+    <button type="button" class="ghost wide" id="resetBtn" hidden>Effacer toutes les tournées</button>
+  </section>
+
+  <section id="bandSec">
+    <h2>La bande</h2>
+    <ul class="friends" id="friends"></ul>
+    <form class="add-friend" id="friendForm" novalidate>
+      <label for="friendName" class="label" hidden>Prénom</label>
+      <input type="text" id="friendName" placeholder="Prénom d'un pote" maxlength="24" autocomplete="off" enterkeyhint="done">
+      <button type="submit">Ajouter</button>
+    </form>
+    <p class="msg" id="friendMsg" role="status"></p>
+  </section>
+
+  <section id="backupSec">
+    <h2>Sauvegarde</h2>
+    <p class="sub">Les comptes restent uniquement sur ce téléphone. Exporte une copie de temps en temps : si les données du navigateur sont effacées, l'ardoise repart de zéro.</p>
+    <div class="actions">
+      <button type="button" class="ghost" id="exportBtn">Exporter une copie</button>
+      <label class="ghost" for="importFile">Importer une copie</label>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+    <button type="button" class="primary" id="importConfirm" hidden></button>
+    <p class="msg" id="backupMsg" role="status"></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var LS_KEY = "ardoise-v1";
+  var state = {
+    loaded: false,
+    mode: "loading", // "db" | "local"
+    readOnly: false,
+    friends: [],     // {id, name, at}
+    rounds: [],      // {id, payer, amount (centimes), for: [ids], what, at}
+    payer: null,
+    forAll: true,
+    forSet: new Set()
+  };
+  var DB = null;
+  var armed = { key: null, timer: null };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var eur = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+  var fmt = function (c) { return eur.format(c / 100); };
+  var dateFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+  function el(tag, props) {
+    var n = document.createElement(tag);
+    if (props) for (var k in props) {
+      if (k === "text") n.textContent = props[k];
+      else if (k === "class") n.className = props[k];
+      else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), props[k]);
+      else n.setAttribute(k, props[k]);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null) continue;
+      n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    }
+    return n;
+  }
+  function uid() {
+    try { return crypto.randomUUID(); }
+    catch (e) { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  }
+  function nameOf(id) {
+    for (var i = 0; i < state.friends.length; i++) if (state.friends[i].id === id) return state.friends[i].name || "?";
+    return "Ancien pote";
+  }
+  function note(text) {
+    var n = $("syncNote");
+    n.textContent = text || "";
+    n.hidden = !text;
+  }
+
+  /* ---------- Calculs ---------- */
+  function shares(r) {
+    var ids = (r.for || []).filter(Boolean);
+    var out = [];
+    if (!ids.length) return out;
+    var base = Math.floor(r.amount / ids.length);
+    var rem = r.amount - base * ids.length;
+    ids.forEach(function (id, i) { out.push([id, base + (i < rem ? 1 : 0)]); });
+    return out;
+  }
+  function compute() {
+    var net = new Map(), paid = new Map();
+    state.friends.forEach(function (f) { net.set(f.id, 0); paid.set(f.id, 0); });
+    state.rounds.forEach(function (r) {
+      if (!r.amount || !r.payer) return;
+      net.set(r.payer, (net.get(r.payer) || 0) + r.amount);
+      paid.set(r.payer, (paid.get(r.payer) || 0) + r.amount);
+      shares(r).forEach(function (s) { net.set(s[0], (net.get(s[0]) || 0) - s[1]); });
+    });
+    return { net: net, paid: paid };
+  }
+  function whoseTurn(c) {
+    if (!state.friends.length || !state.rounds.length) return null;
+    var list = state.friends.slice().sort(function (a, b) {
+      return (c.net.get(a.id) - c.net.get(b.id)) ||
+             (c.paid.get(a.id) - c.paid.get(b.id)) ||
+             a.name.localeCompare(b.name, "fr");
+    });
+    return list[0];
+  }
+  function settle(net) {
+    var debt = [], cred = [];
+    net.forEach(function (v, id) {
+      if (v < 0) debt.push({ id: id, v: -v });
+      else if (v > 0) cred.push({ id: id, v: v });
+    });
+    debt.sort(function (a, b) { return b.v - a.v; });
+    cred.sort(function (a, b) { return b.v - a.v; });
+    var out = [], i = 0, j = 0;
+    while (i < debt.length && j < cred.length) {
+      var m = Math.min(debt[i].v, cred[j].v);
+      if (m > 0) out.push({ from: debt[i].id, to: cred[j].id, amount: m });
+      debt[i].v -= m; cred[j].v -= m;
+      if (debt[i].v === 0) i++;
+      if (cred[j].v === 0) j++;
+    }
+    return out;
+  }
+
+  /* ---------- Sélection du formulaire ---------- */
+  function selectedFor() {
+    if (state.forAll) return state.friends.map(function (f) { return f.id; });
+    return state.friends.map(function (f) { return f.id; }).filter(function (id) { return state.forSet.has(id); });
+  }
+
+  /* ---------- Rendu ---------- */
+  function render() {
+    var c = compute();
+    renderTurn(c);
+    renderForm(c);
+    renderBalances(c);
+    renderHistory();
+    renderFriends();
+  }
+
+  function renderTurn(c) {
+    var box = $("turn");
+    box.textContent = "";
+    box.appendChild(el("span", { class: "eyebrow", text: "À qui le tour ?" }));
+    if (!state.loaded) {
+      box.appendChild(el("span", { class: "loading", text: "Chargement de l'ardoise…" }));
+      return;
+    }
+    if (!state.friends.length) {
+      box.appendChild(el("span", { class: "turn-name", text: "Ardoise vierge" }));
+      box.appendChild(el("span", { class: "turn-detail" },
+        "Commence par ajouter les potes dans ",
+        el("button", { type: "button", class: "link", text: "La bande", onclick: function () {
+          $("bandSec").scrollIntoView({ behavior: "smooth", block: "start" });
+          setTimeout(function () { $("friendName").focus(); }, 350);
+        } }),
+        "."));
+      return;
+    }
+    var t = whoseTurn(c);
+    if (!t) {
+      box.appendChild(el("span", { class: "turn-name", text: "Au premier qui dégaine" }));
+      box.appendChild(el("span", { class: "turn-detail", text: "Personne n'a encore payé de tournée." }));
+      return;
+    }
+    var v = c.net.get(t.id);
+    box.appendChild(el("span", { class: "turn-name", text: t.name }));
+    if (v < 0) {
+      box.appendChild(el("span", { class: "turn-detail" }, "Le plus en retard : ", el("strong", { text: fmt(-v) }), " à rattraper."));
+    } else {
+      box.appendChild(el("span", { class: "turn-detail", text: "Tout le monde est quitte, " + t.name + " a le moins payé au total." }));
+    }
+  }
+
+  function renderForm(c) {
+    var turn = whoseTurn(c);
+    var pc = $("payerChips"), fc = $("forChips");
+    pc.textContent = ""; fc.textContent = "";
+    if (state.payer && !state.friends.some(function (f) { return f.id === state.payer; })) state.payer = null;
+
+    if (!state.friends.length) {
+      pc.appendChild(el("span", { class: "empty", text: state.loaded ? "Ajoute d'abord la bande en bas de la page." : "…" }));
+    }
+    state.friends.forEach(function (f) {
+      var b = el("button", { type: "button", class: "chip", "aria-pressed": String(state.payer === f.id) }, f.name);
+      if (turn && turn.id === f.id) {
+        b.appendChild(el("span", { class: "due", title: "C'est son tour" }));
+        b.setAttribute("aria-label", f.name + " (c'est son tour)");
+      }
+      b.addEventListener("click", function () {
+        state.payer = state.payer === f.id ? null : f.id;
+        setMsg("formMsg", "");
+        render();
+      });
+      pc.appendChild(b);
+
+      var on = state.forAll || state.forSet.has(f.id);
+      var d = el("button", { type: "button", class: "chip", "aria-pressed": String(on) }, f.name);
+      d.addEventListener("click", function () {
+        if (state.forAll) {
+          state.forAll = false;
+          state.forSet = new Set(state.friends.map(function (x) { return x.id; }));
+        }
+        if (state.forSet.has(f.id)) state.forSet.delete(f.id); else state.forSet.add(f.id);
+        if (state.friends.every(function (x) { return state.forSet.has(x.id); })) state.forAll = true;
+        setMsg("formMsg", "");
+        render();
+      });
+      fc.appendChild(d);
+    });
+
+    var ids = selectedFor();
+    var cents = parseAmount($("amount").value);
+    var hint = "";
+    if (ids.length && cents > 0) hint = ids.length + " personne" + (ids.length > 1 ? "s" : "") + " · environ " + fmt(Math.round(cents / ids.length)) + " chacun";
+    else if (ids.length) hint = ids.length + " personne" + (ids.length > 1 ? "s" : "");
+    $("shareHint").textContent = hint;
+    $("allBtn").hidden = state.forAll || !state.friends.length;
+    $("addBtn").disabled = !state.loaded || !state.friends.length || state.readOnly;
+  }
+
+  function renderBalances(c) {
+    var box = $("balances"), st = $("settle");
+    box.textContent = ""; st.textContent = "";
+    if (!state.friends.length) {
+      box.appendChild(el("p", { class: "empty", text: state.loaded ? "Les soldes apparaîtront ici dès la première tournée." : "…" }));
+      box.style.display = "block";
+      return;
+    }
+    box.style.display = "";
+    var max = 0;
+    c.net.forEach(function (v) { max = Math.max(max, Math.abs(v)); });
+    var list = state.friends.slice().sort(function (a, b) { return c.net.get(b.id) - c.net.get(a.id) || a.name.localeCompare(b.name, "fr"); });
+    list.forEach(function (f) {
+      var v = c.net.get(f.id) || 0;
+      var cls = v > 0 ? "pos" : v < 0 ? "neg" : "zero";
+      var pct = max ? (Math.abs(v) / max) * 50 : 0;
+      var track = el("div", { class: "track", "aria-hidden": "true" });
+      if (v !== 0) {
+        var bar = el("div", { class: "bar " + cls });
+        bar.style.width = pct + "%";
+        track.appendChild(bar);
+      }
+      box.appendChild(el("span", { class: "bal-name", text: f.name, title: f.name }));
+      box.appendChild(track);
+      box.appendChild(el("span", { class: "amt " + cls, text: (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v)) }));
+    });
+
+    var moves = settle(c.net);
+    if (!moves.length) {
+      st.appendChild(el("li", { class: "empty" }, state.rounds.length ? "Tout le monde est quitte." : "Rien à rembourser pour l'instant."));
+      return;
+    }
+    moves.forEach(function (m) {
+      st.appendChild(el("li", null,
+        el("span", { class: "who" }, nameOf(m.from), el("span", { class: "arrow", text: " → " }), nameOf(m.to)),
+        el("span", { class: "amt", text: fmt(m.amount) })));
+    });
+  }
+
+  function renderHistory() {
+    var box = $("history");
+    box.textContent = "";
+    var rounds = state.rounds.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    $("resetBtn").hidden = !rounds.length || state.readOnly;
+    syncArmed($("resetBtn"), "reset", "Effacer toutes les tournées", "Sûr ? Tout effacer");
+    if (!rounds.length) {
+      box.appendChild(el("li", { class: "empty", text: state.loaded ? "Aucune tournée pour l'instant." : "…" }));
+      return;
+    }
+    rounds.forEach(function (r) {
+      var forNames = (r.for || []).length === state.friends.length && state.friends.length > 1
+        ? "pour tout le monde"
+        : "pour " + (r.for || []).map(nameOf).join(", ");
+      var when = r.at ? dateFmt.format(new Date(r.at)) : "";
+      var del = el("button", { type: "button", class: "ghost" });
+      syncArmed(del, "r:" + r.id, "Retirer", "Sûr ?");
+      del.hidden = state.readOnly;
+      del.addEventListener("click", function () {
+        if (armed.key === "r:" + r.id) { disarm(); removeRound(r.id); }
+        else arm("r:" + r.id);
+      });
+      box.appendChild(el("li", null,
+        el("div", { class: "txt" },
+          el("span", { class: "main" }, el("b", { text: nameOf(r.payer) }), " a payé ", el("span", { class: "price", text: fmt(r.amount) }), r.what ? " · " + r.what : ""),
+          el("span", { class: "meta", text: forNames + (when ? " · " + when : "") })),
+        del));
+    });
+  }
+
+  function renderFriends() {
+    var box = $("friends");
+    box.textContent = "";
+    if (!state.friends.length) {
+      box.appendChild(el("li", { class: "empty", text: state.loaded ? "Personne pour l'instant. Ajoute les prénoms de la bande." : "…" }));
+    }
+    state.friends.forEach(function (f) {
+      var b = el("button", { type: "button", class: "ghost" });
+      syncArmed(b, "f:" + f.id, "Retirer", "Sûr ?");
+      b.hidden = state.readOnly;
+      b.addEventListener("click", function () {
+        var used = state.rounds.some(function (r) { return r.payer === f.id || (r.for || []).indexOf(f.id) !== -1; });
+        if (used) {
+          setMsg("friendMsg", f.name + " apparaît dans l'historique : retire ses tournées ou efface tout avant.", "err");
+          return;
+        }
+        if (armed.key === "f:" + f.id) { disarm(); removeFriend(f.id); }
+        else arm("f:" + f.id);
+      });
+      box.appendChild(el("li", null, el("span", { text: f.name }), b));
+    });
+    $("friendForm").hidden = state.readOnly;
+  }
+
+  function syncArmed(btn, key, idle, confirmTxt) {
+    var on = armed.key === key;
+    btn.textContent = on ? confirmTxt : idle;
+    btn.classList.toggle("armed", on);
+  }
+  function arm(key) {
+    clearTimeout(armed.timer);
+    armed.key = key;
+    armed.timer = setTimeout(disarm, 4000);
+    render();
+  }
+  function disarm() {
+    clearTimeout(armed.timer);
+    armed.key = null;
+    render();
+  }
+  function setMsg(id, text, kind) {
+    var m = $(id);
+    m.textContent = text || "";
+    m.className = "msg" + (kind ? " " + kind : "");
+  }
+
+  function parseAmount(v) {
+    v = String(v || "").replace(/\s|€/g, "").replace(",", ".");
+    if (!/^\d*\.?\d*$/.test(v) || v === "" || v === ".") return 0;
+    var n = Number(v);
+    return isFinite(n) ? Math.round(n * 100) : 0;
+  }
+
+  /* ---------- Stockage ---------- */
+  function saveLocal() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ friends: state.friends, rounds: state.rounds })); }
+    catch (e) { note("Impossible d'enregistrer sur ce téléphone (navigation privée ?). Les comptes seront perdus en fermant la page."); }
+  }
+  function loadLocal() {
+    try {
+      var d = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+      if (d && Array.isArray(d.friends) && Array.isArray(d.rounds)) { state.friends = d.friends; state.rounds = d.rounds; }
+    } catch (e) {}
+  }
+  function writeFailed(e, msgId) {
+    if (e && (e.code === "invalid_argument" || e.code === "not_granted")) {
+      state.readOnly = true;
+      note("Tu peux consulter cette ardoise, mais pas la modifier.");
+      render();
+    } else if (e && e.code === "quota_exceeded") {
+      setMsg(msgId, "L'ardoise est pleine : efface les vieilles tournées pour continuer.", "err");
+    } else {
+      setMsg(msgId, "Pas enregistré. Vérifie ta connexion et réessaie.", "err");
+    }
+  }
+
+  function addFriend(name) {
+    var f = { id: uid(), name: name, at: Date.now() };
+    if (state.mode === "db") {
+      return DB.collection("friends").doc(f.id).set({ name: f.name, at: f.at });
+    }
+    state.friends.push(f); saveLocal(); render();
+    return Promise.resolve();
+  }
+  function removeFriend(id) {
+    if (state.mode === "db") {
+      DB.collection("friends").doc(id).delete().catch(function (e) { writeFailed(e, "friendMsg"); });
+      return;
+    }
+    state.friends = state.friends.filter(function (f) { return f.id !== id; });
+    state.forSet.delete(id);
+    saveLocal(); render();
+  }
+  function addRound(r) {
+    if (state.mode === "db") {
+      return DB.collection("rounds").doc(r.id).set({ payer: r.payer, amount: r.amount, for: r.for, what: r.what, at: r.at });
+    }
+    state.rounds.push(r); saveLocal(); render();
+    return Promise.resolve();
+  }
+  function removeRound(id) {
+    if (state.mode === "db") {
+      DB.collection("rounds").doc(id).delete().catch(function (e) { writeFailed(e, "formMsg"); });
+      return;
+    }
+    state.rounds = state.rounds.filter(function (r) { return r.id !== id; });
+    saveLocal(); render();
+  }
+  function clearRounds() {
+    if (state.mode === "db") {
+      var ids = state.rounds.map(function (r) { return r.id; });
+      Promise.all(ids.map(function (id) { return DB.collection("rounds").doc(id).delete(); }))
+        .catch(function (e) { writeFailed(e, "formMsg"); });
+      return;
+    }
+    state.rounds = []; saveLocal(); render();
+  }
+
+  function startLocal(reason) {
+    state.mode = "local";
+    loadLocal();
+    state.loaded = true;
+    note(reason || "");
+    render();
+  }
+
+  function startDb(db) {
+    DB = db;
+    state.mode = "db";
+    var fresh = { f: false, r: false }, got = { f: false, r: false };
+    var timer = setTimeout(function () {
+      if (!(fresh.f && fresh.r)) {
+        note(got.f && got.r ? "Connexion lente : l'ardoise n'est peut-être pas à jour." : "Impossible de joindre l'ardoise pour l'instant. Vérifie ta connexion.");
+      }
+    }, 10000);
+    function seen(k, meta) {
+      got[k] = true;
+      if (!meta.fromCache) fresh[k] = true;
+      if (got.f && got.r) state.loaded = true;
+      if (fresh.f && fresh.r) { clearTimeout(timer); note(""); }
+    }
+    function onErr(e) {
+      clearTimeout(timer);
+      state.loaded = true;
+      note(e && e.code === "revoked" ? "L'ardoise n'est plus accessible depuis cette page." : "L'ardoise ne se met plus à jour. Recharge la page.");
+      render();
+    }
+    db.collection("friends").onSnapshot(function (s) {
+      state.friends = s.docs.map(function (d) {
+        var x = d.data() || {};
+        return { id: d.id, name: String(x.name || "?"), at: Number(x.at) || 0 };
+      }).sort(function (a, b) { return a.at - b.at; });
+      seen("f", s.metadata);
+      render();
+    }, onErr);
+    db.collection("rounds").onSnapshot(function (s) {
+      state.rounds = s.docs.map(function (d) {
+        var x = d.data() || {};
+        return {
+          id: d.id,
+          payer: String(x.payer || ""),
+          amount: Math.round(Number(x.amount) || 0),
+          for: Array.isArray(x.for) ? x.for.map(String) : [],
+          what: x.what ? String(x.what) : "",
+          at: Number(x.at) || 0
+        };
+      });
+      seen("r", s.metadata);
+      render();
+    }, onErr);
+  }
+
+  /* ---------- Événements ---------- */
+  $("amount").addEventListener("input", function () { setMsg("formMsg", ""); renderForm(compute()); });
+  $("allBtn").addEventListener("click", function () { state.forAll = true; render(); });
+
+  $("roundForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (state.readOnly || !state.loaded) return;
+    var cents = parseAmount($("amount").value);
+    var ids = selectedFor();
+    if (!state.payer) return setMsg("formMsg", "Choisis qui a payé.", "err");
+    if (!(cents > 0)) return setMsg("formMsg", "Indique un montant, par exemple 18,50.", "err");
+    if (cents > 10000000) return setMsg("formMsg", "Ce montant paraît bien trop élevé pour une tournée.", "err");
+    if (!ids.length) return setMsg("formMsg", "Choisis au moins une personne pour qui c'était.", "err");
+    var r = { id: uid(), payer: state.payer, amount: cents, for: ids, what: $("what").value.trim().slice(0, 40), at: Date.now() };
+    var who = nameOf(r.payer);
+    var btn = $("addBtn");
+    btn.disabled = true;
+    addRound(r).then(function () {
+      $("amount").value = ""; $("what").value = "";
+      state.payer = null;
+      setMsg("formMsg", "C'est noté : " + who + " a payé " + fmt(cents) + ".", "ok");
+      render();
+    }, function (e) { writeFailed(e, "formMsg"); render(); });
+  });
+
+  $("friendForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (state.readOnly || !state.loaded) return;
+    var input = $("friendName");
+    var name = input.value.replace(/\s+/g, " ").trim().slice(0, 24);
+    if (!name) return setMsg("friendMsg", "Écris un prénom.", "err");
+    var dup = state.friends.some(function (f) { return f.name.toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr"); });
+    if (dup) return setMsg("friendMsg", name + " fait déjà partie de la bande.", "err");
+    addFriend(name).then(function () {
+      input.value = "";
+      setMsg("friendMsg", name + " rejoint la bande.", "ok");
+    }, function (e) { writeFailed(e, "friendMsg"); });
+  });
+
+  $("resetBtn").addEventListener("click", function () {
+    if (armed.key === "reset") { disarm(); clearRounds(); setMsg("formMsg", "Ardoise effacée. On repart de zéro.", "ok"); }
+    else arm("reset");
+  });
+
+  /* ---------- Sauvegarde ---------- */
+  var staged = null;
+  function sanitize(d) {
+    if (!d || !Array.isArray(d.friends) || !Array.isArray(d.rounds)) throw new Error("format");
+    var friends = d.friends.filter(function (f) { return f && f.id && f.name; }).map(function (f) {
+      return { id: String(f.id), name: String(f.name).slice(0, 24), at: Number(f.at) || 0 };
+    });
+    var rounds = d.rounds.filter(function (r) { return r && r.id && r.payer && Number(r.amount) > 0; }).map(function (r) {
+      return {
+        id: String(r.id), payer: String(r.payer), amount: Math.round(Number(r.amount)),
+        for: Array.isArray(r.for) ? r.for.map(String) : [],
+        what: r.what ? String(r.what).slice(0, 40) : "", at: Number(r.at) || 0
+      };
+    });
+    return { friends: friends, rounds: rounds };
+  }
+  $("exportBtn").addEventListener("click", function () {
+    var data = JSON.stringify({ app: "ardoise", version: 1, exportedAt: new Date().toISOString(), friends: state.friends, rounds: state.rounds }, null, 2);
+    try {
+      var url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "ardoise-" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+      setMsg("backupMsg", "Copie exportée (" + state.friends.length + " potes, " + state.rounds.length + " tournées).", "ok");
+    } catch (e) {
+      setMsg("backupMsg", "L'export n'a pas marché sur ce navigateur.", "err");
+    }
+  });
+  $("importFile").addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    this.value = "";
+    if (!file) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        staged = sanitize(JSON.parse(rd.result));
+        var b = $("importConfirm");
+        b.textContent = "Remplacer l'ardoise par cette copie (" + staged.friends.length + " potes, " + staged.rounds.length + " tournées)";
+        b.hidden = false;
+        setMsg("backupMsg", "Les comptes actuels seront remplacés.", "");
+      } catch (e) {
+        staged = null;
+        $("importConfirm").hidden = true;
+        setMsg("backupMsg", "Ce fichier n'est pas une sauvegarde de L'Ardoise.", "err");
+      }
+    };
+    rd.onerror = function () { setMsg("backupMsg", "Impossible de lire ce fichier.", "err"); };
+    rd.readAsText(file);
+  });
+  $("importConfirm").addEventListener("click", function () {
+    if (!staged) return;
+    state.friends = staged.friends;
+    state.rounds = staged.rounds;
+    state.payer = null; state.forAll = true; state.forSet = new Set();
+    staged = null;
+    this.hidden = true;
+    saveLocal(); render();
+    setMsg("backupMsg", "Copie importée.", "ok");
+  });
+
+  /* ---------- Démarrage ---------- */
+  render();
+  startLocal("");
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
